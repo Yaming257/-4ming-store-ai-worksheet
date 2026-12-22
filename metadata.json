@@ -1,0 +1,6 @@
+{
+  "name": "4MING STORE AI WORKSHEET",
+  "description": "Generator lembar kerja anak TK dan PAUD berbahasa Indonesia dengan desain sampul 4MING STORE dan unduhan PDF siap cetak.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

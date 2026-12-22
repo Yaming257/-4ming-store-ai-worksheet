@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pelanggan 4MING STORE AI WORKSHEET beserta status langganan yang hanya dapat diubah oleh admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID Firebase Authentication pemilik profil."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Nama tampilan pelanggan."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Email pelanggan dari Firebase Authentication."
+        },
+        "avatarId": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ID avatar pastel pilihan pelanggan."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["customer"],
+          "description": "Peran dasar pengguna. Hak admin ditentukan oleh koleksi /admins/{uid}."
+        },
+        "subscriptionPlan": {
+          "type": "string",
+          "enum": ["gratis", "pro", "premium"],
+          "description": "Paket langganan aktif saat ini."
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["gratis", "menunggu", "aktif"],
+          "description": "Status langganan. Hanya admin yang dapat mengubah ke aktif."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan profil (server timestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan profil terakhir (server timestamp)."
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "email",
+        "avatarId",
+        "role",
+        "subscriptionPlan",
+        "subscriptionStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Pesanan paket berlangganan dan bukti transfer manual SeaBank yang wajib diperiksa admin.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID pesanan unik yang mudah dibaca."
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pelanggan pemilik pesanan."
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Nama pelanggan pada formulir konfirmasi."
+        },
+        "planId": {
+          "type": "string",
+          "enum": ["pro", "premium"],
+          "description": "Paket berbayar yang dipilih."
+        },
+        "planName": {
+          "type": "string",
+          "enum": ["PRO", "PREMIUM"],
+          "description": "Label nama paket."
+        },
+        "amountDisplay": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Nominal referensi paket."
+        },
+        "bankName": {
+          "type": "string",
+          "enum": ["SeaBank"],
+          "description": "Metode transfer manual."
+        },
+        "proofImageDataUrl": {
+          "type": "string",
+          "maxLength": 350000,
+          "description": "Gambar bukti transfer JPEG terkompresi (di bawah batas 1 MB dokumen Firestore)."
+        },
+        "proofFileName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Nama file gambar yang telah disanitasi."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["menunggu", "diterima", "ditolak"],
+          "description": "Status verifikasi manual pembayaran oleh admin."
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Catatan pemeriksaan dari admin untuk pelanggan."
+        },
+        "customerNotifiedSeen": {
+          "type": "boolean",
+          "description": "Penanda apakah pelanggan sudah menutup notifikasi status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pengajuan bukti (server timestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan status terakhir (server timestamp)."
+        }
+      },
+      "required": [
+        "orderId",
+        "userId",
+        "customerName",
+        "planId",
+        "planName",
+        "amountDisplay",
+        "bankName",
+        "proofImageDataUrl",
+        "proofFileName",
+        "status",
+        "adminNote",
+        "customerNotifiedSeen",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Produk katalog paket worksheet yang dapat dibaca umum dan dikelola hanya oleh admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "category": {
+          "type": "string",
+          "enum": ["Berhitung", "Membaca", "Menulis", "Mewarnai", "Menggambar"]
+        },
+        "shortDescription": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fullDescription": { "type": "string", "maxLength": 450 },
+        "ageRange": { "type": "string", "maxLength": 24 },
+        "defaultAgeGroup": { "type": "string", "enum": ["3-4", "5-6", "7-8"] },
+        "defaultTheme": {
+          "type": "string",
+          "enum": ["Hewan", "Buah", "Kendaraan", "Angka", "Huruf", "Alam"]
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "category", "shortDescription", "ageRange", "defaultAgeGroup", "defaultTheme"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Daftar UID admin resmi yang hanya dibuat melalui Firebase Console.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "label": { "type": "string", "maxLength": 60 }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pribadi pelanggan dan status langganan (terisolasi per pemilik akun dan admin)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Pesanan paket dan bukti transfer manual SeaBank."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Daftar produk katalog worksheet (baca publik, tulis khusus admin)."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Daftar UID admin terpercaya (hanya dapat dibuat/diubah di Firebase Console)."
+    }
+  }
+}

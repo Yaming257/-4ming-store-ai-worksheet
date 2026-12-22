@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fredoka", "Trebuchet MS", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --color-ink: #2b213a;
+  --color-ink-muted: #5f5074;
+  --color-pink-pastel: #fdf2f8;
+  --color-pink-soft: #fbcfe8;
+  --color-pink-accent: #be185d;
+  --color-yellow-pastel: #fefce8;
+  --color-yellow-soft: #fef08a;
+  --color-yellow-accent: #a16207;
+  --color-purple-pastel: #f5f3ff;
+  --color-purple-soft: #ddd6fe;
+  --color-purple-accent: #6d28d9;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background-color: #faf7ff;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(251, 207, 232, 0.38) 0%, rgba(251, 207, 232, 0) 36%),
+      radial-gradient(circle at 90% 10%, rgba(254, 240, 138, 0.42) 0%, rgba(254, 240, 138, 0) 34%),
+      radial-gradient(circle at 80% 90%, rgba(221, 214, 254, 0.35) 0%, rgba(221, 214, 254, 0) 40%),
+      #faf7ff;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
