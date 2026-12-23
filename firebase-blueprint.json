@@ -184,9 +184,33 @@
           "type": "string",
           "enum": ["Hewan", "Buah", "Kendaraan", "Angka", "Huruf", "Alam"]
         },
+        "benefits": { "type": "array", "maxItems": 10, "items": { "type": "string" } },
+        "activityHighlights": { "type": "array", "maxItems": 10, "items": { "type": "string" } },
+        "sampleThemes": { "type": "array", "maxItems": 6, "items": { "type": "string" } },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "name", "category", "shortDescription", "ageRange", "defaultAgeGroup", "defaultTheme"]
+    },
+    "PdfUsage": {
+      "title": "PdfUsage",
+      "description": "Pencatatan kuota unduhan PDF bulanan per pengguna berbasis waktu server UTC (GRATIS 3, PRO 30, PREMIUM 100).",
+      "type": "object",
+      "properties": {
+        "periodKey": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+          "description": "Kunci bulan UTC (YYYY-MM) yang diverifikasi terhadap request.time di Firestore Rules."
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999999,
+          "description": "Jumlah PDF yang sudah digunakan pada bulan tersebut."
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["periodKey", "count", "createdAt", "updatedAt"]
     },
     "AdminRecord": {
       "title": "AdminRecord",
@@ -214,6 +238,10 @@
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Daftar UID admin terpercaya (hanya dapat dibuat/diubah di Firebase Console)."
+    },
+    "/users/{userId}/pdfUsage/{periodKey}": {
+      "schema": { "$ref": "#/entities/PdfUsage" },
+      "description": "Kuota unduhan PDF bulanan per pengguna (reset otomatis per bulan UTC via request.time)."
     }
   }
 }
