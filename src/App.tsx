@@ -63,6 +63,13 @@ import {
   type PaymentStatus,
 } from './lib/paymentStore';
 import { exportWorksheetToPdf } from './lib/pdfExporter';
+import {
+  buildGuestDefaultQuotaState,
+  consumePdfQuota,
+  fetchMonthlyPdfQuota,
+  formatPeriodLabel,
+  type PdfQuotaState,
+} from './lib/quotaService';
 import { generateWorksheetPages } from './lib/worksheetGenerator';
 import type { AIEnrichedPage, Theme, WorksheetConfig, WorksheetPageData } from './types/worksheet';
 
@@ -126,6 +133,7 @@ export default function App() {
   );
   const [exportSuccessMessage, setExportSuccessMessage] = useState<string | null>(null);
   const [exportErrorMessage, setExportErrorMessage] = useState<string | null>(null);
+  const [pdfQuota, setPdfQuota] = useState<PdfQuotaState>(() => buildGuestDefaultQuotaState());
 
   // Initial Firestore connection check & public catalog fetch
   useEffect(() => {
@@ -260,6 +268,28 @@ export default function App() {
       .catch(() => setCloudUsersCount(null));
     return unsub;
   }, [authReady, firebaseUser, isEmailVerified, isAdmin]);
+
+  // Sync authoritative monthly PDF quota for verified users (admin is unlimited)
+  useEffect(() => {
+    if (!authReady || !firebaseUser || !isEmailVerified) {
+      setPdfQuota(buildGuestDefaultQuotaState());
+      return;
+    }
+    if (isCheckingAdmin) return;
+    let cancelled = false;
+    void fetchMonthlyPdfQuota(firebaseUser, isAdmin, cloudProfile)
+      .then((state) => {
+        if (!cancelled) setPdfQuota(state);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPdfQuota((prev) => ({ ...prev, loaded: false }));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, firebaseUser, isEmailVerified, isAdmin, isCheckingAdmin, cloudProfile]);
 
   // Update cover childName & customCoverTitle live without needing to regenerate all exercises
   useEffect(() => {
@@ -462,9 +492,25 @@ export default function App() {
 
   const handleDownloadPdf = useCallback(async () => {
     if (pages.length === 0 || isExporting) return;
+    if (firebaseUser && isEmailVerified && isCheckingAdmin) {
+      setExportErrorMessage('Sedang memeriksa status akun Anda. Coba tekan Download PDF beberapa detik lagi.');
+      return;
+    }
     setIsExporting(true);
     setExportErrorMessage(null);
     setExportSuccessMessage(null);
+
+    const quotaResult = await consumePdfQuota(firebaseUser, isEmailVerified, isAdmin);
+    if (!quotaResult.ok) {
+      if (quotaResult.quota) {
+        setPdfQuota(quotaResult.quota);
+      }
+      setExportErrorMessage(quotaResult.message);
+      setIsExporting(false);
+      return;
+    }
+    setPdfQuota(quotaResult.quota);
+
     setExportProgress({ current: 1, total: pages.length });
 
     try {
@@ -485,8 +531,11 @@ export default function App() {
           downloadedAt: new Date().toISOString(),
         })
       );
+      const quotaNote = quotaResult.quota.unlimited
+        ? ' (Akses admin tanpa batas.)'
+        : ` (Sisa kuota ${formatPeriodLabel(quotaResult.quota.periodKey)}: ${quotaResult.quota.remaining}/${quotaResult.quota.limit} PDF.)`;
       setExportSuccessMessage(
-        `Berhasil! File "${filename}" siap dibuka di HP atau dicetak ukuran A4.`
+        `Berhasil! File "${filename}" siap dibuka di HP atau dicetak ukuran A4.${quotaNote}`
       );
     } catch (err: unknown) {
       const msg =
@@ -498,7 +547,7 @@ export default function App() {
       setIsExporting(false);
       setExportProgress(null);
     }
-  }, [pages, appliedConfig, isExporting]);
+  }, [pages, appliedConfig, isExporting, firebaseUser, isEmailVerified, isAdmin, isCheckingAdmin]);
 
   // Profile actions (sync to Firestore when verified user is logged in, localStorage for guests)
   const handleSaveProfile = useCallback(
@@ -766,11 +815,28 @@ export default function App() {
   const handleRedownloadPdf = useCallback(
     async (item: PdfDownloadItem) => {
       if (isExporting) return;
-      const targetConfig: WorksheetConfig = { ...item.config, useAI: false };
-      const regeneratedPages = generateWorksheetPages(targetConfig, Date.now());
+      if (firebaseUser && isEmailVerified && isCheckingAdmin) {
+        setExportErrorMessage('Sedang memeriksa status akun Anda. Coba lagi beberapa detik lagi.');
+        return;
+      }
       setIsExporting(true);
       setExportErrorMessage(null);
       setExportSuccessMessage(null);
+
+      // Unduh ulang dari riwayat tetap memotong 1 kuota PDF (kecuali admin)
+      const quotaResult = await consumePdfQuota(firebaseUser, isEmailVerified, isAdmin);
+      if (!quotaResult.ok) {
+        if (quotaResult.quota) {
+          setPdfQuota(quotaResult.quota);
+        }
+        setExportErrorMessage(quotaResult.message);
+        setIsExporting(false);
+        return;
+      }
+      setPdfQuota(quotaResult.quota);
+
+      const targetConfig: WorksheetConfig = { ...item.config, useAI: false };
+      const regeneratedPages = generateWorksheetPages(targetConfig, Date.now());
       setExportProgress({ current: 1, total: regeneratedPages.length });
 
       try {
@@ -789,7 +855,10 @@ export default function App() {
             downloadedAt: new Date().toISOString(),
           })
         );
-        setExportSuccessMessage(`Berhasil mengunduh ulang "${filename}".`);
+        const quotaNote = quotaResult.quota.unlimited
+          ? ' (Akses admin tanpa batas.)'
+          : ` (Sisa kuota ${formatPeriodLabel(quotaResult.quota.periodKey)}: ${quotaResult.quota.remaining}/${quotaResult.quota.limit} PDF.)`;
+        setExportSuccessMessage(`Berhasil mengunduh ulang "${filename}".${quotaNote}`);
       } catch (err: unknown) {
         const msg =
           err instanceof Error && err.message
@@ -801,7 +870,7 @@ export default function App() {
         setExportProgress(null);
       }
     },
-    [isExporting]
+    [isExporting, firebaseUser, isEmailVerified, isAdmin, isCheckingAdmin]
   );
 
   const selectedProduct = selectedProductId
@@ -1047,6 +1116,9 @@ export default function App() {
             onClearPdfs={() => setPdfDownloads(clearPdfDownloads())}
             onOpenPricing={() => handleSelectView('pricing')}
             isExporting={isExporting}
+            pdfQuota={pdfQuota}
+            exportErrorMessage={exportErrorMessage}
+            exportSuccessMessage={exportSuccessMessage}
           />
         )}
 
@@ -1078,6 +1150,11 @@ export default function App() {
                   exportSuccessMessage={exportSuccessMessage}
                   exportErrorMessage={exportErrorMessage}
                   usedAI={usedAI}
+                  pdfQuota={pdfQuota}
+                  isLoggedIn={Boolean(firebaseUser)}
+                  isEmailVerified={isEmailVerified}
+                  onOpenPricing={() => handleSelectView('pricing')}
+                  onOpenProfile={() => handleSelectView('profile')}
                 />
               </div>
             </div>
