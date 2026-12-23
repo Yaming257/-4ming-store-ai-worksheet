@@ -26,6 +26,7 @@ import {
   type WorksheetHistoryItem,
 } from '../lib/localProfileStore';
 import { PAYMENT_STATUS_META, type ManualPaymentRecord } from '../lib/paymentStore';
+import { formatPeriodLabel, type PdfQuotaState } from '../lib/quotaService';
 import { AuthPanel } from './AuthPanel';
 import { EmailVerificationCard, type RegistrationNotice } from './EmailVerificationCard';
 
@@ -52,6 +53,9 @@ interface ProfilePageProps {
   onClearPdfs: () => void;
   onOpenPricing: () => void;
   isExporting: boolean;
+  pdfQuota: PdfQuotaState;
+  exportErrorMessage: string | null;
+  exportSuccessMessage: string | null;
 }
 
 function resizeImageToDataUrl(file: File): Promise<string> {
@@ -110,6 +114,9 @@ export function ProfilePage({
   onClearPdfs,
   onOpenPricing,
   isExporting,
+  pdfQuota,
+  exportErrorMessage,
+  exportSuccessMessage,
 }: ProfilePageProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -475,13 +482,42 @@ export function ProfilePage({
           )}
 
           {/* Summary Numbers Row (clean unboxed metrics) */}
-          <div className="mt-6 grid grid-cols-2 gap-4 border-t border-purple-100 pt-5 sm:grid-cols-3">
+          <div className="mt-6 grid grid-cols-2 gap-4 border-t border-purple-100 pt-5 sm:grid-cols-4">
             <div>
               <p className="text-xs font-semibold text-[#5f5074]">Status Paket</p>
               <p className="font-display mt-0.5 flex items-center gap-1.5 text-lg font-bold text-[#a16207]">
                 <Crown className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{activePlanLabel}</span>
               </p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-[#5f5074]">
+                Sisa Kuota PDF
+              </p>
+              <p
+                className={`font-display mt-0.5 text-lg font-bold tabular-nums ${
+                  pdfQuota.unlimited
+                    ? 'text-[#6d28d9]'
+                    : firebaseUser && isEmailVerified && pdfQuota.remaining === 0
+                      ? 'text-rose-700'
+                      : 'text-[#2b213a]'
+                }`}
+              >
+                {pdfQuota.unlimited
+                  ? 'Tanpa batas'
+                  : !firebaseUser
+                    ? 'Perlu masuk'
+                    : !isEmailVerified
+                      ? 'Verifikasi'
+                      : pdfQuota.loaded
+                        ? `${pdfQuota.remaining} / ${pdfQuota.limit}`
+                        : `Maks ${pdfQuota.limit}`}
+              </p>
+              {firebaseUser && isEmailVerified && !pdfQuota.unlimited && (
+                <p className="mt-0.5 text-[11px] text-[#8b7aa3]">
+                  {formatPeriodLabel(pdfQuota.periodKey)} · reset otomatis
+                </p>
+              )}
             </div>
             <div>
               <p className="text-xs font-semibold text-[#5f5074]">Riwayat Worksheet</p>
@@ -633,7 +669,32 @@ export function ProfilePage({
 
         {/* Tab 2: Downloaded PDFs */}
         {activeTab === 'pdfs' && (
-          <div className="mt-5">
+          <div className="mt-5 space-y-3">
+            <p className="text-xs text-[#5f5074]">
+              Setiap unduh ulang PDF tetap memotong 1 kuota bulanan (akun admin bebas kuota).
+            </p>
+            {exportSuccessMessage && !isExporting && (
+              <p className="rounded-xl bg-[#f5f3ff] px-3.5 py-2.5 text-xs font-semibold text-[#6d28d9]">
+                {exportSuccessMessage}
+              </p>
+            )}
+            {exportErrorMessage && !isExporting && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800"
+              >
+                <span>{exportErrorMessage}</span>
+                {pdfQuota.remaining === 0 && !pdfQuota.unlimited && (
+                  <button
+                    type="button"
+                    onClick={onOpenPricing}
+                    className="font-bold text-[#be185d] underline"
+                  >
+                    Upgrade Paket
+                  </button>
+                )}
+              </div>
+            )}
             {pdfDownloads.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-pink-200 bg-[#fdf2f8]/60 p-8 text-center">
                 <p className="font-display text-base font-bold text-[#2b213a]">
