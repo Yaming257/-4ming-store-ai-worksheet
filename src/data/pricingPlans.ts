@@ -1,5 +1,11 @@
 export type PlanId = 'gratis' | 'pro' | 'premium';
 
+export const MONTHLY_PDF_LIMITS: Record<PlanId, number> = {
+  gratis: 3,
+  pro: 30,
+  premium: 100,
+};
+
 export interface PricingPlan {
   id: PlanId;
   name: string;
@@ -7,6 +13,7 @@ export interface PricingPlan {
   priceDisplay: string;
   periodLabel: string;
   monthlyQuotaLabel: string;
+  monthlyPdfLimit: number;
   isPopular?: boolean;
   isPaid: boolean;
   audience: string;
@@ -34,13 +41,14 @@ export const PRICING_PLANS: PricingPlan[] = [
     tagline: 'Untuk mencoba lembar kerja anak bersama keluarga di rumah.',
     priceDisplay: 'Rp0',
     periodLabel: 'per bulan',
-    monthlyQuotaLabel: '3 worksheet per bulan',
+    monthlyQuotaLabel: '3 PDF per bulan',
+    monthlyPdfLimit: MONTHLY_PDF_LIMITS.gratis,
     isPaid: false,
     audience: 'Orang tua yang baru mencoba',
     benefitExplanation:
       'Cocok untuk mengenal kualitas lembar kerja TK dan PAUD 4MING STORE dengan kebutuhan latihan ringan setiap bulan tanpa biaya.',
     features: [
-      '3 worksheet per bulan.',
+      '3 PDF per bulan.',
       'Semua kategori dasar.',
       'Download PDF.',
     ],
@@ -52,7 +60,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     checkBgClass: 'bg-[#fdf2f8]',
     checkIconClass: 'text-[#be185d]',
     comparison: {
-      quota: '3 worksheet / bulan',
+      quota: '3 PDF / bulan',
       categories: 'Semua kategori dasar',
       cover: 'Standar',
       pdf: 'Termasuk (A4 siap cetak)',
@@ -65,14 +73,15 @@ export const PRICING_PLANS: PricingPlan[] = [
     tagline: 'Pilihan ideal untuk rutinitas belajar harian anak maupun kelas kecil.',
     priceDisplay: 'Rp29.000',
     periodLabel: 'per bulan',
-    monthlyQuotaLabel: '30 worksheet per bulan',
+    monthlyQuotaLabel: '30 PDF per bulan',
+    monthlyPdfLimit: MONTHLY_PDF_LIMITS.pro,
     isPopular: true,
     isPaid: true,
     audience: 'Orang tua aktif & guru PAUD/TK',
     benefitExplanation:
       'Dirancang agar Anda bisa menyiapkan lembar kerja baru setiap hari dengan sampul otomatis 4MING STORE yang rapi dan siap cetak dalam format PDF.',
     features: [
-      '30 worksheet per bulan.',
+      '30 PDF per bulan.',
       'Semua kategori.',
       'Sampul otomatis.',
       'Download PDF.',
@@ -85,7 +94,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     checkBgClass: 'bg-white',
     checkIconClass: 'text-[#6d28d9]',
     comparison: {
-      quota: '30 worksheet / bulan',
+      quota: '30 PDF / bulan',
       categories: 'Semua kategori lengkap',
       cover: 'Sampul otomatis',
       pdf: 'Termasuk (A4 siap cetak)',
@@ -98,13 +107,14 @@ export const PRICING_PLANS: PricingPlan[] = [
     tagline: 'Fleksibilitas lebih tinggi untuk guru, bimbel, dan koleksi belajar lengkap.',
     priceDisplay: 'Rp59.000',
     periodLabel: 'per bulan',
-    monthlyQuotaLabel: 'Batas penggunaan lebih tinggi',
+    monthlyQuotaLabel: '100 PDF per bulan',
+    monthlyPdfLimit: MONTHLY_PDF_LIMITS.premium,
     isPaid: true,
     audience: 'Guru kelas, bimbel & lembaga PAUD',
     benefitExplanation:
-      'Memberikan batas pembuatan lembar kerja yang lebih luas, desain sampul khusus sesuai kebutuhan, serta akses ke seluruh fitur premium setelah pembayaran diverifikasi.',
+      'Memberikan batas pembuatan hingga 100 PDF per bulan, desain sampul khusus sesuai kebutuhan, serta akses ke seluruh fitur premium setelah pembayaran diverifikasi.',
     features: [
-      'Batas penggunaan lebih tinggi.',
+      '100 PDF per bulan.',
       'Semua kategori.',
       'Sampul khusus.',
       'Download PDF.',
@@ -118,7 +128,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     checkBgClass: 'bg-white',
     checkIconClass: 'text-[#a16207]',
     comparison: {
-      quota: 'Lebih tinggi',
+      quota: '100 PDF / bulan',
       categories: 'Semua kategori lengkap',
       cover: 'Sampul khusus',
       pdf: 'Termasuk (A4 siap cetak)',
@@ -129,4 +139,13 @@ export const PRICING_PLANS: PricingPlan[] = [
 
 export function getPlanById(id: PlanId): PricingPlan {
   return PRICING_PLANS.find((plan) => plan.id === id) ?? PRICING_PLANS[0];
+}
+
+export function getMonthlyPdfLimitForPlan(
+  planId: PlanId | undefined | null,
+  status: 'gratis' | 'menunggu' | 'aktif' | undefined | null
+): number {
+  if (status === 'aktif' && planId === 'premium') return MONTHLY_PDF_LIMITS.premium;
+  if (status === 'aktif' && planId === 'pro') return MONTHLY_PDF_LIMITS.pro;
+  return MONTHLY_PDF_LIMITS.gratis;
 }
