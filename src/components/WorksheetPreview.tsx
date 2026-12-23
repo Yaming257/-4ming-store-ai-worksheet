@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { COVER_ART_FRAME, COVER_DESIGNS } from '../lib/coverDesigns';
+import { formatPeriodLabel, type PdfQuotaState } from '../lib/quotaService';
 import { A4_HEIGHT, A4_WIDTH, renderPageSvg } from '../lib/svgPageRenderer';
 import type { WorksheetPageData } from '../types/worksheet';
 
@@ -22,6 +23,11 @@ interface WorksheetPreviewProps {
   exportSuccessMessage: string | null;
   exportErrorMessage: string | null;
   usedAI: boolean;
+  pdfQuota: PdfQuotaState;
+  isLoggedIn: boolean;
+  isEmailVerified: boolean;
+  onOpenPricing: () => void;
+  onOpenProfile: () => void;
 }
 
 function toSvgDataUrl(svgString: string): string {
@@ -114,6 +120,11 @@ export function WorksheetPreview({
   exportSuccessMessage,
   exportErrorMessage,
   usedAI,
+  pdfQuota,
+  isLoggedIn,
+  isEmailVerified,
+  onOpenPricing,
+  onOpenProfile,
 }: WorksheetPreviewProps) {
   const [viewMode, setViewMode] = useState<'single' | 'grid'>('single');
   const [isZoomOpen, setIsZoomOpen] = useState(false);
@@ -347,6 +358,61 @@ export function WorksheetPreview({
 
       {/* Download PDF CTA & Live Progress */}
       <div className="mt-5 border-t border-purple-100 pt-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          {pdfQuota.unlimited ? (
+            <span className="font-semibold text-[#6d28d9]">
+              Akses admin: unduh PDF tanpa batas kuota.
+            </span>
+          ) : !isLoggedIn ? (
+            <>
+              <span className="font-medium text-[#5f5074]">
+                Masuk &amp; verifikasi email untuk unduh PDF (GRATIS 3 PDF/bulan).
+              </span>
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                className="font-bold text-[#6d28d9] underline-offset-2 hover:underline"
+              >
+                Masuk / Daftar
+              </button>
+            </>
+          ) : !isEmailVerified ? (
+            <>
+              <span className="font-semibold text-[#a16207]">
+                Verifikasi email terlebih dahulu untuk mengunduh PDF.
+              </span>
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                className="font-bold text-[#a16207] underline-offset-2 hover:underline"
+              >
+                Buka Profil
+              </button>
+            </>
+          ) : (
+            <>
+              <span
+                className={`font-semibold tabular-nums ${
+                  pdfQuota.remaining === 0 ? 'text-rose-700' : 'text-[#5f5074]'
+                }`}
+              >
+                Sisa kuota {formatPeriodLabel(pdfQuota.periodKey)}:{' '}
+                <strong className={pdfQuota.remaining === 0 ? 'text-rose-700' : 'text-[#2b213a]'}>
+                  {pdfQuota.loaded ? `${pdfQuota.remaining} / ${pdfQuota.limit} PDF` : `maks ${pdfQuota.limit} PDF`}
+                </strong>
+              </span>
+              {pdfQuota.remaining === 0 && (
+                <button
+                  type="button"
+                  onClick={onOpenPricing}
+                  className="font-bold text-[#be185d] underline-offset-2 hover:underline"
+                >
+                  Upgrade Paket
+                </button>
+              )}
+            </>
+          )}
+        </div>
         <button
           type="button"
           onClick={onDownloadPdf}
