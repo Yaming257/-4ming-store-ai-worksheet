@@ -17,14 +17,14 @@ service cloud.firestore {
     }
 
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn() && request.auth.token.get('email_verified', false) == true;
     }
 
     function isValidId(id) {
       return id is string
         && id.size() >= 1
         && id.size() <= 128
-        && id.matches('^[a-zA-Z0-9_\\-]+$');
+        && id.matches('^[a-zA-Z0-9_-]+$');
     }
 
     function incoming() {
@@ -44,13 +44,44 @@ service cloud.firestore {
     }
 
     // Kedua jalur admin WAJIB sudah login DAN email_verified == true:
-    // 1) UID terdaftar pada dokumen /admins/{uid}
-    // 2) Email pemilik proyek abanyak321@gmail.com
+    // 1) Email pemilik proyek abanyak321@gmail.com (dicek lebih dulu agar hemat baca & bebas error exists())
+    // 2) UID terdaftar pada dokumen /admins/{uid}
     function isAdmin() {
       return isVerifiedUser() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        request.auth.token.email == 'abanyak321@gmail.com'
+        (request.auth.token.get('email', '') is string &&
+          request.auth.token.get('email', '').lower() == 'abanyak321@gmail.com') ||
+        (isValidId(request.auth.uid) &&
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)))
       );
+    }
+
+    function isValidPeriodKey(periodKey) {
+      return periodKey is string
+        && periodKey.size() == 7
+        && periodKey.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+    }
+
+    function currentPeriodKey() {
+      return string(request.time.year()) + '-' + (
+        request.time.month() < 10
+          ? '0' + string(request.time.month())
+          : string(request.time.month())
+      );
+    }
+
+    function maxMonthlyPdfLimit(userId) {
+      return isAdmin()
+        ? 999999
+        : (
+            exists(/databases/$(database)/documents/users/$(userId))
+              && get(/databases/$(database)/documents/users/$(userId)).data.subscriptionStatus == 'aktif'
+              ? (
+                  get(/databases/$(database)/documents/users/$(userId)).data.subscriptionPlan == 'premium'
+                    ? 100
+                    : (get(/databases/$(database)/documents/users/$(userId)).data.subscriptionPlan == 'pro' ? 30 : 3)
+                )
+              : 3
+          );
     }
 
     // ---- Validation Blueprints ----
@@ -88,7 +119,7 @@ service cloud.firestore {
         && data.orderId is string
         && data.orderId.size() >= 4
         && data.orderId.size() <= 40
-        && data.orderId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.orderId.matches('^[a-zA-Z0-9_-]+$')
         && isValidId(data.userId)
         && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 60
         && (
@@ -154,7 +185,8 @@ service cloud.firestore {
       allow create: if isValidId(userId)
         && isVerifiedOwner(userId)
         && isValidUserProfile(incoming(), userId)
-        && incoming().email == request.auth.token.email
+        && request.auth.token.get('email', '') is string
+        && incoming().email.lower() == request.auth.token.get('email', '').lower()
         && incoming().role == 'customer'
         && incoming().subscriptionPlan == 'gratis'
         && incoming().subscriptionStatus == 'gratis'
@@ -185,6 +217,44 @@ service cloud.firestore {
         );
 
       allow delete: if false;
+
+      // ---- Subcollection: /users/{userId}/pdfUsage/{periodKey} ----
+      // Kuota PDF bulanan berbasis waktu server (request.time UTC).
+      // Hanya boleh bertambah +1 per unduhan, tidak bisa dikurangi atau dihapus oleh pengguna.
+      match /pdfUsage/{periodKey} {
+        allow get: if isValidId(userId) && isValidPeriodKey(periodKey) && (isVerifiedOwner(userId) || isAdmin());
+        allow list: if isAdmin();
+
+        allow create: if isValidId(userId)
+          && isValidPeriodKey(periodKey)
+          && periodKey == currentPeriodKey()
+          && isVerifiedOwner(userId)
+          && incoming().keys().hasAll(['periodKey', 'count', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['periodKey', 'count', 'createdAt', 'updatedAt'])
+          && incoming().periodKey is string
+          && incoming().periodKey == periodKey
+          && incoming().count is int
+          && incoming().count == 1
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && isValidPeriodKey(periodKey)
+          && periodKey == currentPeriodKey()
+          && isVerifiedOwner(userId)
+          && incoming().keys().hasAll(['periodKey', 'count', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['periodKey', 'count', 'createdAt', 'updatedAt'])
+          && incoming().periodKey == existing().periodKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().count is int
+          && existing().count is int
+          && incoming().count == existing().count + 1
+          && incoming().count <= maxMonthlyPdfLimit(userId)
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['count', 'updatedAt']);
+
+        allow delete: if false;
+      }
     }
 
     // ---- Collection: /orders/{orderId} ----
@@ -192,7 +262,7 @@ service cloud.firestore {
     // Hanya admin terverifikasi yang dapat mengubah status pembayaran atau menghapus pesanan.
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && isVerifiedUser() && (
-        existing().userId == request.auth.uid || isAdmin()
+        isAdmin() || (resource != null && existing().userId == request.auth.uid)
       );
       allow list: if isVerifiedUser() && (
         resource.data.userId == request.auth.uid || isAdmin()
